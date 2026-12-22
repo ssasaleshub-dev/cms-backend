@@ -35,15 +35,18 @@ public class AppUser {
 
 	private Instant lockedUntil;
 
+	private boolean mustChangePassword;
+
 	private Instant createdAt = Instant.now();
 
 	protected AppUser() {
 	}
 
-	AppUser(String username, String passwordHash, Role role) {
+	AppUser(String username, String passwordHash, Role role, boolean mustChangePassword) {
 		this.username = username;
 		this.passwordHash = passwordHash;
 		this.role = role;
+		this.mustChangePassword = mustChangePassword;
 	}
 
 	void update(Role role, boolean active) {
@@ -52,10 +55,15 @@ public class AppUser {
 	}
 
 	/** Also signs the user out everywhere, because sessions remember the version. */
-	void changePassword(String passwordHash) {
+	void changePassword(String passwordHash, boolean mustChangePassword) {
 		this.passwordHash = passwordHash;
+		this.mustChangePassword = mustChangePassword;
 		this.sessionVersion++;
 		loginSucceeded();
+	}
+
+	void requirePasswordChange() {
+		mustChangePassword = true;
 	}
 
 	boolean isLocked() {
@@ -96,6 +104,10 @@ public class AppUser {
 
 	public int getSessionVersion() {
 		return sessionVersion;
+	}
+
+	public boolean isMustChangePassword() {
+		return mustChangePassword;
 	}
 
 }

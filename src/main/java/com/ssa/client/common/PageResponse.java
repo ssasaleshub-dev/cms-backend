@@ -15,9 +15,21 @@ public record PageResponse<T>(List<T> items, long total, int page, int pages) {
 				page.getNumber(), page.getTotalPages());
 	}
 
+	public static <T> PageResponse<T> of(List<T> items, long total, int page, int size) {
+		return new PageResponse<>(items, total, page, (int) ((total + size - 1) / size));
+	}
+
+	public static int page(int page) {
+		return Math.max(page, 0);
+	}
+
+	public static int size(int size) {
+		return Math.clamp(size, 1, 100);
+	}
+
 	/** Newest first, with the page size kept within sensible limits. */
 	public static Pageable request(int page, int size) {
-		return PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100), Sort.by(Sort.Direction.DESC, "id"));
+		return PageRequest.of(page(page), size(size), Sort.by(Sort.Direction.DESC, "id"));
 	}
 
 }

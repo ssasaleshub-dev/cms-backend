@@ -25,11 +25,10 @@ class AuthController {
 	record LoginRequest(@NotBlank String username, @NotBlank @Size(max = 200) String password) {
 	}
 
-	record SetupRequest(@Username String username, @NotBlank @Size(min = 5, max = 72) String password) {
+	record SetupRequest(@Username String username, @Password String password) {
 	}
 
-	record PasswordRequest(@NotBlank @Size(max = 200) String currentPassword,
-			@NotBlank @Size(min = 5, max = 72) String newPassword) {
+	record PasswordRequest(@NotBlank @Size(max = 200) String currentPassword, @Password String newPassword) {
 	}
 
 	private final AuthService auth;
@@ -71,7 +70,8 @@ class AuthController {
 
 	@PostMapping("/logout")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void logout(HttpServletRequest request) {
+	void logout(HttpServletRequest request, @AuthenticationPrincipal CurrentUser current) {
+		auth.logout(current);
 		HttpSession session = request.getSession(false);
 		if (session != null) {
 			session.invalidate();

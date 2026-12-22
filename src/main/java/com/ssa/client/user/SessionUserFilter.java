@@ -2,12 +2,15 @@ package com.ssa.client.user;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
@@ -23,6 +26,10 @@ class SessionUserFilter extends OncePerRequestFilter {
 	private static final String USER_ID = "userId";
 
 	private static final String VERSION = "sessionVersion";
+
+	/** All that a user who must choose a new password can do until they have. */
+	private static final Set<String> BEFORE_PASSWORD_CHANGE = Set.of("/api/auth/status", "/api/auth/password",
+			"/api/auth/logout", "/api/health");
 
 	private final UserRepository users;
 
@@ -47,17 +54,29 @@ class SessionUserFilter extends OncePerRequestFilter {
 		HttpSession session = request.getSession(false);
 		if (session != null && session.getAttribute(USER_ID) instanceof Long id) {
 			Object version = session.getAttribute(VERSION);
-			users.findById(id)
-				.filter(u -> u.isActive() && Integer.valueOf(u.getSessionVersion()).equals(version))
-				.ifPresent(this::authenticate);
+			Optional<AppUser> user = users.findById(id)
+				.filter(u -> u.isActive() && Integer.valueOf(u.getSessionVersion()).equals(version));
+			if (user.isPresent()) {
+				authenticate(user.get());
+				if (user.get().isMustChangePassword() && !BEFORE_PASSWORD_CHANGE.contains(request.getRequestURI())) {
+					response.setStatus(HttpStatus.FORBIDDEN.value());
+					response.setContentType("application/problem+json");
+					response.getWriter()
+						.write("{\"status\":403,\"code\":\"PASSWORD_CHANGE_REQUIRED\","
+								+ "\"detail\":\"Choose a new password before continuing\"}");
+					return;
+				}
+			}
 		}
 		chain.doFilter(request, response);
 	}
 
 	private void authenticate(AppUser user) {
 		SecurityContext context = SecurityContextHolder.createEmptyContext();
-		context.setAuthentication(new UsernamePasswordAuthenticationToken(new CurrentUser(user.getId(), user.getRole()),
-				null, List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()))));
+		CurrentUser current = new CurrentUser(user.getId(), user.getUsername(), user.getRole(),
+				user.isMustChangePassword());
+		context.setAuthentication(new UsernamePasswordAuthenticationToken(current, null,
+				List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()))));
 		SecurityContextHolder.setContext(context);
 	}
 

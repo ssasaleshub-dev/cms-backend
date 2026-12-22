@@ -8,7 +8,8 @@ import org.springframework.security.authentication.ProviderNotFoundException;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -22,8 +23,13 @@ class SecurityConfig {
 	@Bean
 	SecurityFilterChain api(HttpSecurity http, UserRepository users) throws Exception {
 		return http.csrf(csrf -> csrf.spa())
-			// SessionUserFilter reads the session, so Spring Security stores nothing in it
-			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			// SessionUserFilter reads the session, so Spring Security stores nothing in it.
+			// Its session management is off: it took each request for a new sign-in and changed
+			// the session ID, which signed out requests already on their way. Signing in starts a
+			// new session in SessionUserFilter.signIn instead.
+			.sessionManagement(AbstractHttpConfigurer::disable)
+			.securityContext(c -> c.securityContextRepository(new RequestAttributeSecurityContextRepository()))
+			.requestCache(c -> c.requestCache(new NullRequestCache()))
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.logout(AbstractHttpConfigurer::disable)

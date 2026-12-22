@@ -4,9 +4,7 @@ import java.util.List;
 
 import com.ssa.client.common.ApiException;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,13 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasRole('ADMIN')")
 class UserController {
 
-	record CreateRequest(@Username String username, @NotBlank @Size(min = 5, max = 72) String password, @NotNull Role role) {
+	record CreateRequest(@Username String username, @Password String password, @NotNull Role role) {
 	}
 
 	record UpdateRequest(@NotNull Role role, @NotNull Boolean active) {
 	}
 
-	record ResetRequest(@NotBlank @Size(min = 5, max = 72) String password) {
+	record ResetRequest(@Password String password) {
 	}
 
 	private final AuthService auth;
@@ -61,9 +59,7 @@ class UserController {
 		if (id.equals(current.id()) && (body.role() != Role.ADMIN || !body.active())) {
 			throw ApiException.badRequest("You cannot deactivate yourself or remove your own admin role");
 		}
-		AppUser user = auth.get(id);
-		user.update(body.role(), body.active());
-		return UserView.of(users.save(user));
+		return UserView.of(auth.update(id, body.role(), body.active()));
 	}
 
 	@PostMapping("/{id}/password")

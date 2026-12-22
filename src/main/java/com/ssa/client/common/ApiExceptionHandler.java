@@ -11,6 +11,9 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -29,6 +32,21 @@ class ApiExceptionHandler {
 				"Please check the highlighted fields");
 		problem.setProperty("errors", errors);
 		return problem;
+	}
+
+	@ExceptionHandler
+	ProblemDetail wrongType(MethodArgumentTypeMismatchException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid value for " + e.getName());
+	}
+
+	@ExceptionHandler
+	ProblemDetail tooLarge(MaxUploadSizeExceededException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, "The file is too large. The limit is 10 MB.");
+	}
+
+	@ExceptionHandler
+	ProblemDetail noFile(MissingServletRequestPartException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Choose a file to upload");
 	}
 
 	@ExceptionHandler
