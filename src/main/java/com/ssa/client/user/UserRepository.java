@@ -8,9 +8,9 @@ import org.springframework.data.jpa.repository.Lock;
 
 interface UserRepository extends JpaRepository<AppUser, Long> {
 
-	boolean existsByEmail(String email);
+	boolean existsByUsername(String username);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	Optional<AppUser> findByEmail(String email);
+	Optional<AppUser> findByUsername(String username);
 
 }

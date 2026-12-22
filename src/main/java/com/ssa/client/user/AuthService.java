@@ -31,9 +31,9 @@ class AuthService {
 
 	/** Empty when the details are wrong, rather than an exception, so the failed attempt is saved. */
 	@Transactional
-	public Optional<AppUser> login(String email, String password) {
-		Optional<AppUser> found = users.findByEmail(Text.lower(email));
-		// Always check a hash, so response time does not reveal which emails exist
+	public Optional<AppUser> login(String username, String password) {
+		Optional<AppUser> found = users.findByUsername(Text.lower(username));
+		// Always check a hash, so response time does not reveal which usernames exist
 		boolean matches = encoder.matches(password, found.map(AppUser::getPasswordHash).orElse(unknownUserHash));
 		if (found.isEmpty() || found.get().isLocked()) {
 			return Optional.empty();
@@ -52,19 +52,19 @@ class AuthService {
 	}
 
 	/** Creates the first administrator. Only possible while there are no users. */
-	public synchronized AppUser setup(String name, String email, String password) {
+	public synchronized AppUser setup(String username, String password) {
 		if (!needsSetup()) {
 			throw ApiException.conflict("Setup has already been completed");
 		}
-		return create(name, email, password, Role.ADMIN);
+		return create(username, password, Role.ADMIN);
 	}
 
-	public AppUser create(String name, String email, String password, Role role) {
-		String normalized = Text.lower(email);
-		if (users.existsByEmail(normalized)) {
-			throw ApiException.conflict("A user with this email already exists");
+	public AppUser create(String username, String password, Role role) {
+		String normalized = Text.lower(username);
+		if (users.existsByUsername(normalized)) {
+			throw ApiException.conflict("This username is already taken");
 		}
-		return users.save(new AppUser(name.strip(), normalized, hash(password), role));
+		return users.save(new AppUser(normalized, hash(password), role));
 	}
 
 	@Transactional

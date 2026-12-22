@@ -4,7 +4,6 @@ import com.ssa.client.common.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
@@ -23,15 +22,14 @@ class AuthController {
 	record Status(boolean needsSetup, UserView user) {
 	}
 
-	record LoginRequest(@NotBlank String email, @NotBlank @Size(max = 200) String password) {
+	record LoginRequest(@NotBlank String username, @NotBlank @Size(max = 200) String password) {
 	}
 
-	record SetupRequest(@NotBlank @Size(max = 120) String name, @NotBlank @Email @Size(max = 190) String email,
-			@NotBlank @Size(min = 10, max = 72) String password) {
+	record SetupRequest(@Username String username, @NotBlank @Size(min = 5, max = 72) String password) {
 	}
 
 	record PasswordRequest(@NotBlank @Size(max = 200) String currentPassword,
-			@NotBlank @Size(min = 10, max = 72) String newPassword) {
+			@NotBlank @Size(min = 5, max = 72) String newPassword) {
 	}
 
 	private final AuthService auth;
@@ -48,16 +46,16 @@ class AuthController {
 
 	@PostMapping("/login")
 	UserView login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
-		AppUser user = auth.login(body.email(), body.password())
+		AppUser user = auth.login(body.username(), body.password())
 			.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED,
-					"Incorrect email or password. After 5 failed attempts, sign-in is blocked for 15 minutes."));
+					"Incorrect username or password. After 5 failed attempts, sign-in is blocked for 15 minutes."));
 		SessionUserFilter.signIn(request, user);
 		return UserView.of(user);
 	}
 
 	@PostMapping("/setup")
 	UserView setup(@Valid @RequestBody SetupRequest body, HttpServletRequest request) {
-		AppUser user = auth.setup(body.name(), body.email(), body.password());
+		AppUser user = auth.setup(body.username(), body.password());
 		SessionUserFilter.signIn(request, user);
 		return UserView.of(user);
 	}

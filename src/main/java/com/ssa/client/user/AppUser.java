@@ -19,9 +19,7 @@ public class AppUser {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	private String name;
-
-	private String email;
+	private String username;
 
 	private String passwordHash;
 
@@ -42,15 +40,13 @@ public class AppUser {
 	protected AppUser() {
 	}
 
-	AppUser(String name, String email, String passwordHash, Role role) {
-		this.name = name;
-		this.email = email;
+	AppUser(String username, String passwordHash, Role role) {
+		this.username = username;
 		this.passwordHash = passwordHash;
 		this.role = role;
 	}
 
-	void update(String name, Role role, boolean active) {
-		this.name = name;
+	void update(Role role, boolean active) {
 		this.role = role;
 		this.active = active;
 	}
@@ -82,12 +78,8 @@ public class AppUser {
 		return id;
 	}
 
-	public String getName() {
-		return name;
-	}
-
-	public String getEmail() {
-		return email;
+	public String getUsername() {
+		return username;
 	}
 
 	public String getPasswordHash() {

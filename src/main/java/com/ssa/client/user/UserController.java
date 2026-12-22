@@ -4,7 +4,6 @@ import java.util.List;
 
 import com.ssa.client.common.ApiException;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -26,14 +25,13 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasRole('ADMIN')")
 class UserController {
 
-	record CreateRequest(@NotBlank @Size(max = 120) String name, @NotBlank @Email @Size(max = 190) String email,
-			@NotBlank @Size(min = 10, max = 72) String password, @NotNull Role role) {
+	record CreateRequest(@Username String username, @NotBlank @Size(min = 5, max = 72) String password, @NotNull Role role) {
 	}
 
-	record UpdateRequest(@NotBlank @Size(max = 120) String name, @NotNull Role role, @NotNull Boolean active) {
+	record UpdateRequest(@NotNull Role role, @NotNull Boolean active) {
 	}
 
-	record ResetRequest(@NotBlank @Size(min = 10, max = 72) String password) {
+	record ResetRequest(@NotBlank @Size(min = 5, max = 72) String password) {
 	}
 
 	private final AuthService auth;
@@ -47,13 +45,13 @@ class UserController {
 
 	@GetMapping
 	List<UserView> list() {
-		return users.findAll(Sort.by("name")).stream().map(UserView::of).toList();
+		return users.findAll(Sort.by("username")).stream().map(UserView::of).toList();
 	}
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	UserView create(@Valid @RequestBody CreateRequest body) {
-		return UserView.of(auth.create(body.name(), body.email(), body.password(), body.role()));
+		return UserView.of(auth.create(body.username(), body.password(), body.role()));
 	}
 
 	@PutMapping("/{id}")
@@ -64,7 +62,7 @@ class UserController {
 			throw ApiException.badRequest("You cannot deactivate yourself or remove your own admin role");
 		}
 		AppUser user = auth.get(id);
-		user.update(body.name().strip(), body.role(), body.active());
+		user.update(body.role(), body.active());
 		return UserView.of(users.save(user));
 	}
 

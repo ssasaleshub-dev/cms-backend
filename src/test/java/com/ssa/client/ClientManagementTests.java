@@ -26,7 +26,7 @@ class ClientManagementTests {
 
 	private static final String PASSWORD = "correct-horse-1";
 
-	private static final String NEW_STAFF = "{\"name\":\"Staff\",\"email\":\"staff@example.com\",\"role\":\"STAFF\",\"password\":\""
+	private static final String NEW_STAFF = "{\"username\":\"staff\",\"role\":\"STAFF\",\"password\":\""
 			+ PASSWORD + "\"}";
 
 	@Autowired
@@ -43,6 +43,16 @@ class ClientManagementTests {
 			jdbc.update("delete from " + table);
 		}
 		admin = session(setup().andExpect(status().isOk()));
+	}
+
+	@Test
+	void usernamesMustBeValidAndUnique() throws Exception {
+		call(admin, HttpMethod.POST, "/api/users", NEW_STAFF.replace(PASSWORD, "four")).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.password").exists());
+		call(admin, HttpMethod.POST, "/api/users", NEW_STAFF.replace("staff", "a b")).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errors.username").exists());
+		call(admin, HttpMethod.POST, "/api/users", NEW_STAFF).andExpect(status().isCreated());
+		call(admin, HttpMethod.POST, "/api/users", NEW_STAFF.replace("staff", "Staff")).andExpect(status().isConflict());
 	}
 
 	@Test
@@ -69,17 +79,17 @@ class ClientManagementTests {
 
 	@Test
 	void accountLocksAfterFiveWrongPasswords() throws Exception {
-		login("ADMIN@example.com", PASSWORD).andExpect(status().isOk());
+		login("ADMIN", PASSWORD).andExpect(status().isOk());
 		for (int i = 0; i < 5; i++) {
-			login("admin@example.com", "wrong").andExpect(status().isUnauthorized());
+			login("admin", "wrong").andExpect(status().isUnauthorized());
 		}
-		login("admin@example.com", PASSWORD).andExpect(status().isUnauthorized());
+		login("admin", PASSWORD).andExpect(status().isUnauthorized());
 	}
 
 	@Test
 	void staffCannotManageUsersOrCommissionsAndLoseAccessWhenDeactivated() throws Exception {
 		long staffId = id(call(admin, HttpMethod.POST, "/api/users", NEW_STAFF).andExpect(status().isCreated()));
-		MockHttpSession staff = session(login("staff@example.com", PASSWORD).andExpect(status().isOk()));
+		MockHttpSession staff = session(login("staff", PASSWORD).andExpect(status().isOk()));
 		long agent = createAgent("10");
 		createStudent(agent, "1000", "ENROLLED");
 
@@ -89,7 +99,7 @@ class ClientManagementTests {
 			.andExpect(status().isForbidden());
 		call(staff, HttpMethod.DELETE, "/api/agents/" + agent, null).andExpect(status().isForbidden());
 
-		call(admin, HttpMethod.PUT, "/api/users/" + staffId, "{\"name\":\"Staff\",\"role\":\"STAFF\",\"active\":false}")
+		call(admin, HttpMethod.PUT, "/api/users/" + staffId, "{\"role\":\"STAFF\",\"active\":false}")
 			.andExpect(status().isOk());
 		call(staff, HttpMethod.GET, "/api/students", null).andExpect(status().isUnauthorized());
 	}
@@ -97,11 +107,11 @@ class ClientManagementTests {
 	@Test
 	void passwordResetSignsTheUserOut() throws Exception {
 		long staffId = id(call(admin, HttpMethod.POST, "/api/users", NEW_STAFF));
-		MockHttpSession staff = session(login("staff@example.com", PASSWORD));
+		MockHttpSession staff = session(login("staff", PASSWORD));
 		call(admin, HttpMethod.POST, "/api/users/" + staffId + "/password", "{\"password\":\"another-pass-2\"}")
 			.andExpect(status().isNoContent());
 		call(staff, HttpMethod.GET, "/api/students", null).andExpect(status().isUnauthorized());
-		login("staff@example.com", "another-pass-2").andExpect(status().isOk());
+		login("staff", "another-pass-2").andExpect(status().isOk());
 	}
 
 	@Test
@@ -192,12 +202,12 @@ class ClientManagementTests {
 
 	private ResultActions setup() throws Exception {
 		return call(null, HttpMethod.POST, "/api/auth/setup",
-				"{\"name\":\"Admin\",\"email\":\"Admin@Example.com\",\"password\":\"" + PASSWORD + "\"}");
+				"{\"username\":\"Admin\",\"password\":\"" + PASSWORD + "\"}");
 	}
 
-	private ResultActions login(String email, String password) throws Exception {
+	private ResultActions login(String username, String password) throws Exception {
 		return call(null, HttpMethod.POST, "/api/auth/login",
-				"{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}");
+				"{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}");
 	}
 
 	private ResultActions expectCommissions(String query, int total) throws Exception {
